@@ -1,0 +1,85 @@
+--- original/include/Config.hpp
++++ corrected/include/Config.hpp
+@@ -16,6 +16,9 @@
+ constexpr float LOAD_SCALE = 0.0004657F;
+ constexpr int ENC_PPR = 2048;
+ constexpr int ENC_COUNTS_PER_REV = ENC_PPR * 4;  // 8192 CPR
++// Encoder is on the motor: verify 20 motor turns per crank turn.
++constexpr int MOTOR_REVS_PER_CRANK_REV = 20;
++constexpr int ENC_COUNTS_PER_CRANK_REV = ENC_COUNTS_PER_REV * MOTOR_REVS_PER_CRANK_REV;
+ constexpr float DEG_PER_COUNT = 360.0F / ENC_COUNTS_PER_REV;
+ constexpr float RAD_PER_COUNT = TWO_PI / ENC_COUNTS_PER_REV;
+ // Verify clockwise-positive counts by jogging after setting the physical zero.
+@@ -43,9 +46,9 @@
+ constexpr float CRANK_RADIUS_IN = 2.0F;
+ // REQUIRED measured dimensions; the video cannot supply a calibrated scale.
+ // The fixed upper assembly pivot is measured from the shaft (right/up positive).
+-// NAN deliberately prevents reporting motion from invented dimensions.
+-constexpr float UPPER_PIVOT_OFFSET_IN = NAN;
+-constexpr float UPPER_PIVOT_HEIGHT_IN = NAN;
++// User-confirmed centered mounting and approximate height; measure precisely.
++constexpr float UPPER_PIVOT_OFFSET_IN = 0.0F;  // User-confirmed centered upper heim.
++constexpr float UPPER_PIVOT_HEIGHT_IN = 28.0F;  // User estimate; measure precisely for calibrated velocity.
+ // User-confirmed inline cell with a heim joint at either end: already axial.
+ constexpr dyno::LoadCellAxis LOAD_CELL_AXIS = dyno::LoadCellAxis::ShockAligned;
+ constexpr float LOAD_CELL_FIXED_AXIS_DEG = 0.0F;  // 0 = vertical.
+--- original/source/Sensors.cpp
++++ corrected/source/Sensors.cpp
+@@ -27,7 +27,8 @@
+     // Stop after five seconds so a disconnected ADC cannot stall the UI.
+     while (count < samples && millis() - started < 5000) {
+         if (digitalRead(ADS1220_DRDY_PIN) == LOW) {
+-            const int32_t raw = pc_ads1220.Read_Data_Samples();
++            pc_ads1220.Read_Data();
++            const int32_t raw = pc_ads1220.DataToInt();
+             if (!adc_sample_valid(raw)) {
+                 // Preserve the previous zero instead of calibrating to a rail.
+                 nex_status("Tare ADC clipped");
+@@ -90,7 +91,7 @@
+                                            static_cast<uint32_t>(encOffset));
+     // Reduce integer counts BEFORE converting to float, preserving phase
+     // resolution over long runs and during reverse jogging.
+-    float theta = (counts % ENC_COUNTS_PER_REV) * RAD_PER_COUNT * ENCODER_DIRECTION
++    float theta = (counts % ENC_COUNTS_PER_CRANK_REV) * (TWO_PI / ENC_COUNTS_PER_CRANK_REV) * ENCODER_DIRECTION
+                 + CRANK_PHASE_OFFSET_DEG * (dyno::PI_F / 180.0F);
+     theta = fmodf(theta, TWO_PI);
+     return theta < 0.0F ? theta + TWO_PI : theta;
+@@ -103,7 +104,7 @@
+         LOAD_CELL_AXIS, LOAD_CELL_FIXED_AXIS_DEG * (dyno::PI_F / 180.0F),
+         MIN_FORCE_PROJECTION_COSINE,
+     };
+-    return dyno::evaluate(geometry, angleRadians, rpm * (TWO_PI / 60.0F),
++    return dyno::evaluate(geometry, angleRadians, (rpm / MOTOR_REVS_PER_CRANK_REV) * (TWO_PI / 60.0F),
+                           measuredForceLbf);
+ }
+ 
+--- original/source/ShockDyno.cpp
++++ corrected/source/ShockDyno.cpp
+@@ -53,6 +53,8 @@
+                    "Extension_From_Zero_in,Axial_Velocity_in_s,"
+                    "Projection_Cosine,Motion_Valid,Axial_Force_Valid,"
+                    "Sample_Time_us,ADC_Sequence");
++    Serial.printf("[MODEL] Motor encoder: %d CPR; %d:1 motor/crank ratio.\n",
++                  ENC_COUNTS_PER_REV, MOTOR_REVS_PER_CRANK_REV);
+     Serial.println("[MODEL] Inline heim-mounted cell: Force_Corrected_lbf is axial force.");
+     if (!crankAngleZeroed || !isfinite(UPPER_PIVOT_HEIGHT_IN)
+         || !isfinite(UPPER_PIVOT_OFFSET_IN)) {
+@@ -391,7 +393,8 @@
+     if (sequence == consumedSequence) {
+         return;
+     }
+-    const int32_t rawAdc = pc_ads1220.Read_Data_Samples();
++    pc_ads1220.Read_Data();
++    const int32_t rawAdc = pc_ads1220.DataToInt();
+     if (readySequence != sequence) {
+         return;  // ADC updated during SPI read; do not pair different samples.
+     }
+@@ -415,7 +418,7 @@
+         prevCountsTs = sampleUs;
+     }
+ 
+-    const float omega = currentRPM * (TWO_PI / 60.0F);
++    const float omega = (currentRPM / MOTOR_REVS_PER_CRANK_REV) * (TWO_PI / 60.0F);
+     const float theta = counts_to_crank_radians(rawCounts)
+                       - omega * FORCE_SAMPLE_DELAY_US * 1e-6F;
+     const bool adcValid = adc_sample_valid(adc_data);

@@ -1,0 +1,6 @@
+{
+  "symbolic_velocity_residual": "0",
+  "inline_force_projection_residual": "0",
+  "fixed_axis_projection_residual": "0",
+  "virtual_work_power_residual": "0"
+}

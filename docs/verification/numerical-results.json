@@ -1,0 +1,13 @@
+{
+  "max_velocity_error_in_s": "2.04784615221e-05",
+  "max_typical_velocity_error_in_s": "2.04784615221e-05",
+  "max_force_projection_error_lbf": "0.00054931640625",
+  "max_power_scaled_error": "2.38860398439e-07",
+  "max_ADC_roundoff_lbf": "0.000244107795879",
+  "max_phase_error_rad": "4.19836567534e-07",
+  "valid_fixed_axis_cases": "46723",
+  "rejected_fixed_axis_cases": "3277",
+  "checks": "445898",
+  "result": "PASS",
+  "exit_code": 0
+}
