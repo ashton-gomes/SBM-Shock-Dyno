@@ -18,4 +18,3 @@ dyno_test_*
 /python/**/*.csv
 /python/**/*.png
 /python/review/*.json
-!/python/review/firmware_original_hashes.json

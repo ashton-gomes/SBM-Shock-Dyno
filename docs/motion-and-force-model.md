@@ -19,7 +19,7 @@ Full Python-side guidance: [python-processing-guide.md](python-processing-guide.
 
 # Motor-encoder correction (2026-10-03)
 
-The encoder is on the motor, with a confirmed 20:1 reduction. This review corrected phase, velocity and delay compensation accordingly and changed ADC reads to the library transaction-based SPI mode 1 path. Prior verification counts below document the earlier geometry work; current checks passed 537188 native assertions plus 14 Python regressions. See [data and F-V review](data-and-fv-review.md) for the current acquisition/plotting findings and calibration limits.
+The encoder is on the motor, with a confirmed 20:1 reduction. This review corrected phase, velocity and delay compensation accordingly and changed ADC reads to the library transaction-based SPI mode 1 path. Prior verification counts below document the earlier geometry work; current checks passed 537188 native assertions plus 14 Python regressions.
 
 # Motion and force model verification
 
